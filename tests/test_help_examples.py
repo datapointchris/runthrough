@@ -30,7 +30,10 @@ def visible_leaves(command, path: str) -> list[tuple[str, TyperCommand]]:
     if command.hidden:
         return []
     if isinstance(command, TyperGroup):
-        return [leaf for name, child in command.commands.items() for leaf in visible_leaves(child, f'{path} {name}')]
+        leaves = []
+        for name, child in command.commands.items():
+            leaves.extend(visible_leaves(child, f'{path} {name}'))
+        return leaves
     return [(path, command)]
 
 
