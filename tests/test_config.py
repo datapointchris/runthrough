@@ -11,6 +11,7 @@ walk over the package holds every other module to it.
 from __future__ import annotations
 
 import ast
+import shlex
 from pathlib import Path
 
 import pytest
@@ -142,7 +143,9 @@ class TestRouting:
 
     def test_the_query_is_substituted_and_quoted(self):
         routing = config.Routing(inventory='x', search='search {query} --limit 8')
-        assert routing.search_command("it's here") == "search 'it'\"'\"'s here' --limit 8"
+        command = routing.search_command("it's here")
+        assert command is not None
+        assert shlex.split(command) == ['search', "it's here", '--limit', '8']
 
     def test_no_search_configured_yields_no_command(self):
         assert config.Routing().search_command('anything') is None
