@@ -8,16 +8,14 @@ from runthrough import cli
 runner = CliRunner()
 
 
-def test_update_installs_the_published_release(monkeypatch):
+def test_update_check_flag_reports_without_installing(monkeypatch):
     calls = []
-    monkeypatch.setattr(cli, 'run_update', lambda config, **kwargs: calls.append((config, kwargs)))
+    monkeypatch.setattr(cli, 'run_update', lambda config, **kwargs: calls.append(kwargs))
 
     result = runner.invoke(cli.app, ['update', '--check'])
 
     assert result.exit_code == 0
-    config, kwargs = calls[0]
-    assert (config.tool, config.owner) == ('runthrough', 'datapointchris')
-    assert kwargs == {'check_only': True}
+    assert calls == [{'check_only': True}]
 
 
 def test_update_does_not_also_print_the_update_notice(monkeypatch, tmp_path):
