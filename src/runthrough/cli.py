@@ -18,6 +18,8 @@ from pyselfupdate import Config
 from pyselfupdate import notify
 from pyselfupdate.typercmd import run_update
 from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 from runthrough import ask as ask_module
 from runthrough import config as config_module
@@ -70,6 +72,7 @@ app = typer.Typer(
     ),
 )
 err = Console(stderr=True)
+out = Console(highlight=False)
 
 DEFAULT_LIBRARY = config_module.xdg_data_home() / 'runthrough'
 
@@ -235,9 +238,26 @@ def kept_tapes(library: Path) -> list[dict]:
 
 
 def print_numbered(kept: list[dict]) -> None:
+    """The kept tapes, numbered for `play`, at the width the terminal reports.
+
+    A long title wraps inside its own column, so the numbers stay a clean column."""
+    table = Table(box=None, show_header=False, pad_edge=False, padding=(0, 2, 0, 0))
+    table.add_column(justify='right', no_wrap=True)
+    table.add_column(overflow='fold')
+    table.add_column(overflow='fold')
+    unrecorded = any(not entry['page'] for entry in kept)
+    if unrecorded:
+        table.add_column(no_wrap=True)
     for number, entry in enumerate(kept, 1):
-        mark = '' if entry['page'] else '  (never recorded)'
-        print(f'{number:>3}  {entry["name"]}  —  {entry["title"]}{mark}')
+        cells = [Text(str(number)), Text(entry['name']), Text(str(entry['title'] or ''))]
+        if unrecorded:
+            cells.append(Text('' if entry['page'] else '(never recorded)'))
+        table.add_row(*cells)
+    # rich pads every cell to its column's width. The listing carries no style, so
+    # each line is printed without that padding, and a pipe reads no trailing spaces.
+    with out.capture() as rendered:
+        out.print(table)
+    print('\n'.join(line.rstrip() for line in rendered.get().splitlines()))
     sys.stdout.flush()
 
 
