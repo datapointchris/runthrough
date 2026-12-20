@@ -8,8 +8,7 @@ checkout in place of the released uv tool. `task --list` shows the rest.
 
 **This repo is public, and it names nothing private** (⚠️ MANDATORY): no private tool name, no
 hostname, no machine layout, no internal directory — not in source, not in tests, not in help
-text, not in a fixture. It went public once carrying three of them plus a pointer to an internal
-directory, and someone else's sweep is what caught it.
+text, not in a fixture.
 
 Sweep before any commit that touches docs, tests or help strings, and read every hit rather than
 deleting it. The test is a stranger: someone who installs the tool, has never heard of the
@@ -23,9 +22,8 @@ names nothing private.
 Sample data uses invented names: `deploy`, `notes`, `mytools`, `staging`.
 
 **The machine's specifics are configuration, never literals** (⚠️ MANDATORY): the routing
-commands and the terminal appearance both come from `config.py`. Two private tool invocations
-were once hardcoded in the source, which made the tool unusable by anyone else and leaked what
-the author runs. A path or command name written into a module is the same bug returning.
+commands and the terminal appearance both come from `config.py`. A path or command name
+written into a module makes the tool unusable by anyone else. It also shows what the author runs.
 
 **The recording must never be authored** (⚠️ MANDATORY): every character on the screen comes
 from a command that ran. Never add a way to inject expected output, stub a slow command, or
@@ -65,8 +63,7 @@ once. Each caller keeps its own except clause, because each decides what a faile
 wrap again.
 
 **Every command `investigate` generates passes `check_command` before it runs**, and every step
-`ask` writes passes `validate_tape`. What the code gets right that was a bug first, each pinned
-by a test:
+`ask` writes passes `validate_tape`. What the code gets right, each pinned by a test:
 
 - Pipe splitting is quote-aware. A jq filter is full of `|` that never reaches the shell, and
   counting those rejects exactly the commands most worth teaching.
@@ -77,13 +74,13 @@ by a test:
 - A `?` prefix on a `config-file` include is ghostty's suppress-if-absent marker, not part of
   the path. Treating it as a path yields no palette and nothing looks broken.
 
-**A guard test that passes is not a guard test that works.** The suite went green with the
-original pipe bug reintroduced, because it asserted on the helper rather than through
-`check_command`. Reintroduce the bug and confirm a test dies before believing new coverage.
+**A guard test that passes is not a guard test that works.** When a test asserts on a helper
+rather than through `check_command`, the test stays green with the bug back in place.
+Reintroduce the bug and confirm a test dies before believing new coverage.
 
 **The tape is JSON on the wire and YAML on disk.** The model returns JSON because a jq filter
-carries colons and quotes that a YAML plain scalar cannot hold; that was a real parse failure
-in both authoring paths. The saved tape is YAML because it is read by people.
+carries colons and quotes that a YAML plain scalar cannot hold. The saved tape is YAML because
+it is read by people.
 
 **Test by recording.** `tests/test_record.py` records a tape of real commands through `record`
 and checks that each step's output reaches the page and the asciicast, and that a step past its
