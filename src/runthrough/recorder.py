@@ -466,10 +466,19 @@ def render_frames(cast: list[tuple[float, bytes]], columns: int, rows: int, fps:
     interval = 1.0 / fps
     next_capture = 0.0
     previous_snapshot = None
+    # Each row's runs as last read. pyte adds a row to screen.dirty whenever it
+    # writes to it, so only those rows are read again, and a tick on which nothing
+    # was written reads none.
+    rows_read: list[list] = [[] for _ in range(screen.lines)]
 
     def capture(at: float) -> None:
         nonlocal previous_snapshot
-        snapshot = snapshot_screen(screen)
+        if not screen.dirty and previous_snapshot is not None:
+            return
+        for y in screen.dirty:
+            rows_read[y] = snapshot_row(screen, y)
+        screen.dirty.clear()
+        snapshot = list(rows_read)
         if snapshot != previous_snapshot:
             frames.append((at, snapshot))
             previous_snapshot = snapshot
@@ -492,29 +501,27 @@ def find_first_painted_frame(frames: list[tuple[float, list]]) -> float:
     return 0.0
 
 
-def snapshot_screen(screen: pyte.Screen) -> list:
-    lines = []
-    for y in range(screen.lines):
-        buffer_row = screen.buffer[y]
-        runs: list[tuple[str, str, str, bool]] = []
-        text = ''
-        style: tuple[str, str, bool] | None = None
-        for x in range(screen.columns):
-            character = buffer_row[x]
-            foreground, background = resolve_colors(character)
-            current = (foreground, background, character.bold)
-            if current != style:
-                if text and style is not None:
-                    runs.append((text, *style))
-                text = ''
-                style = current
-            text += character.data
-        if text and style is not None:
-            runs.append((text, *style))
-        while runs and not runs[-1][0].strip() and runs[-1][2] == BACKGROUND:
-            runs.pop()
-        lines.append(runs)
-    return lines
+def snapshot_row(screen: pyte.Screen, y: int) -> list[tuple[str, str, str, bool]]:
+    """Row `y` as runs of text sharing one style, with trailing blank runs dropped."""
+    buffer_row = screen.buffer[y]
+    runs: list[tuple[str, str, str, bool]] = []
+    text = ''
+    style: tuple[str, str, bool] | None = None
+    for x in range(screen.columns):
+        character = buffer_row[x]
+        foreground, background = resolve_colors(character)
+        current = (foreground, background, character.bold)
+        if current != style:
+            if text and style is not None:
+                runs.append((text, *style))
+            text = ''
+            style = current
+        text += character.data
+    if text and style is not None:
+        runs.append((text, *style))
+    while runs and not runs[-1][0].strip() and runs[-1][2] == BACKGROUND:
+        runs.pop()
+    return runs
 
 
 def resolve_colors(character) -> tuple[str, str]:
