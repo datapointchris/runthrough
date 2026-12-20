@@ -18,3 +18,12 @@ def test_picks_by_number_name_part_or_path_and_refuses_an_ambiguous_part(tmp_pat
     assert choose_tape(str(second), tmp_path) == second
     with pytest.raises(typer.Exit):
         choose_tape('changed', tmp_path)
+
+
+def test_a_tape_that_does_not_parse_is_left_out_and_the_rest_still_number(tmp_path):
+    (tmp_path / 'a-broken.tape.yml').write_text('title: A\nsteps: [\n')
+    (tmp_path / 'b-a-list.tape.yml').write_text('- run: ls\n')
+    kept = tmp_path / 'what-changed.tape.yml'
+    kept.write_text('name: What Changed\nsteps: []\n')
+
+    assert choose_tape('1', tmp_path) == kept

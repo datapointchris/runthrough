@@ -25,6 +25,7 @@ from runthrough import investigate as investigate_module
 from runthrough import processes
 from runthrough import yaml_files
 from runthrough.errors import RunthroughError
+from runthrough.errors import YamlInvalid
 from runthrough.recorder import Sandbox
 from runthrough.recorder import record
 
@@ -205,10 +206,20 @@ def produce(tape: dict, question: str, library: Path, confirm: bool, watch: bool
 
 
 def kept_tapes(library: Path) -> list[dict]:
-    """Every tape in the library, in the order `library` numbers them."""
+    """Every readable tape in the library, in the order `library` numbers them.
+
+    One tape that does not parse is named on stderr and left out, so the rest still
+    list and play rather than one file stopping both."""
     kept = []
     for tape in sorted(library.glob(f'*{TAPE_SUFFIX}')):
-        loaded = yaml_files.read(tape) or {}
+        try:
+            loaded = yaml_files.read(tape) or {}
+        except YamlInvalid as fault:
+            err.print(f'{fault}; skipped', markup=False, highlight=False, soft_wrap=True)
+            continue
+        if not isinstance(loaded, dict):
+            err.print(f'{tape}: holds no tape, only a YAML {type(loaded).__name__}; skipped', markup=False, highlight=False, soft_wrap=True)
+            continue
         page = page_for(tape)
         kept.append(
             {
