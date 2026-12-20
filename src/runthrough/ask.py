@@ -77,6 +77,11 @@ def extract_subcommands(help_text: str) -> list[str]:
     return names
 
 
+def help_block(path: list[str], text: str) -> str:
+    """One help page as the model reads it, headed by the command that printed it."""
+    return f'$ {" ".join(path)} --help\n{text.rstrip()}\n'
+
+
 def gather_help(cli: str, budget: int) -> str:
     """Walk the subcommand tree breadth-first until the budget runs out, so a big
     CLI spends its allowance on breadth rather than exhausting it on one branch."""
@@ -95,7 +100,7 @@ def gather_help(cli: str, budget: int) -> str:
         text = run_help(path)
         if not text.strip():
             continue
-        block = f'$ {" ".join(path)} --help\n{text.rstrip()}\n'
+        block = help_block(path, text)
         collected.append(block)
         spent += len(block)
 
@@ -327,11 +332,15 @@ def help_request(words: list[str]) -> str | None:
     return None
 
 
-def validate_tape(tape: dict, cli: str) -> dict:
+def require_steps(tape: dict) -> list[dict]:
+    """The steps of a reply that both authoring paths read as a tape."""
     if 'steps' not in tape:
         raise ModelFailed('model did not return a tape')
+    return tape['steps']
 
-    for step in tape['steps']:
+
+def validate_tape(tape: dict, cli: str) -> dict:
+    for step in require_steps(tape):
         command = step.get('run', '')
         if CHAINING.search(command):
             raise GuardRefused(f'refusing chained command: {command}')

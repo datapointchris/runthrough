@@ -326,25 +326,13 @@ def investigate(
     paths = investigate_module.route(asked, routing)
     err.print(f'  tools: {paths}')
 
-    pages: list[str] = []
-    allowed = set(investigate_module.READ_COMMANDS)
-    for path in paths:
-        parts = path.split()
-        allowed.add(parts[0])
-        text = ask_module.gather_help(parts[0], budget // max(1, len(paths))) if len(parts) == 1 else ask_module.run_help(parts)
-        if text.strip():
-            pages.append(f'$ {path} --help\n{text}')
-    help_text = '\n\n'.join(pages)
+    help_text, allowed = investigate_module.help_and_allowlist(paths, budget)
 
     err.print('probing')
     observations = investigate_module.probe(asked, help_text, allowed)
 
     err.print('authoring')
-    tape = investigate_module.author(asked, help_text, observations)
-    if 'steps' not in tape:
-        raise typer.BadParameter('model did not return a tape')
-    for step in tape['steps']:
-        investigate_module.check_command(step['run'], allowed)
+    tape = investigate_module.validate_tape(investigate_module.author(asked, help_text, observations), allowed)
 
     produce(tape, asked, library, confirm=confirm, watch=watch)
 

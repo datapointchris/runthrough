@@ -23,8 +23,12 @@ from collections.abc import Set
 from runthrough import config as config_module
 from runthrough.ask import ask_model
 from runthrough.ask import file_redirect
+from runthrough.ask import gather_help
+from runthrough.ask import help_block
 from runthrough.ask import help_request
 from runthrough.ask import request_tape
+from runthrough.ask import require_steps
+from runthrough.ask import run_help
 from runthrough.ask import strip_ansi
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
@@ -297,6 +301,29 @@ def route(question: str, routing: config_module.Routing) -> list[str]:
     if not match:
         raise ModelFailed(f'router did not return a list:\n{raw}')
     return [str(item) for item in json.loads(match.group(0))]
+
+
+def help_and_allowlist(paths: list[str], budget: int) -> tuple[str, frozenset[str]]:
+    """The help pages for the routed command paths, and the commands a step may run:
+    the read commands and each path's tool. A bare tool's subcommand tree is walked
+    within its share of the budget. A path that names a subcommand reads that page alone."""
+    pages: list[str] = []
+    allowed = set(READ_COMMANDS)
+    for path in paths:
+        parts = path.split()
+        allowed.add(parts[0])
+        if len(parts) == 1:
+            pages.append(gather_help(parts[0], budget // max(1, len(paths))))
+        elif (text := run_help(parts)).strip():
+            pages.append(help_block(parts, text))
+    return '\n'.join(page for page in pages if page), frozenset(allowed)
+
+
+def validate_tape(tape: dict, allowed: Set[str]) -> dict:
+    """Pass a written tape only when every step passes `check_command`."""
+    for step in require_steps(tape):
+        check_command(step['run'], allowed)
+    return tape
 
 
 def probe(question: str, help_text: str, allowed: Set[str]) -> str:
