@@ -28,6 +28,7 @@ from runthrough.ask import request_tape
 from runthrough.ask import strip_ansi
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
+from runthrough.recorder import Sandbox
 from runthrough.shell_grammar import RESERVED_WORDS
 
 MUTATING_WORDS = {
@@ -222,23 +223,23 @@ def writing_argument(words: list[str]) -> str | None:
 
 FORBIDDEN = re.compile(r"(&&|\|\||;|`|\bsudo\b|\bssh\b|-c\s+['\"])")
 
-TAPE_SCHEMA = """\
-{
+TAPE_SCHEMA = f"""\
+{{
   "name": "<2-4 word page name, title case>",
   "title": "<one line, says what the investigation establishes>",
   "description": "<two or three sentences: the question, and why the steps go in this order>",
   "tags": ["<tool>", "<topic>", "<topic>"],
-  "sandbox": "none",
+  "sandbox": "{Sandbox.NONE.value}",
   "columns": 100,
   "rows": 22,
   "typing_speed": 0.03,
   "max_gap": 1.0,
   "steps": [
-    {"narrate": "<what this step is for, not what it says>",
+    {{"narrate": "<what this step is for, not what it says>",
      "run": "<a single command line>",
-     "pause": 3.0}
+     "pause": 3.0}}
   ]
-}"""
+}}"""
 
 
 def run_shell(command: str, timeout: int = 60) -> subprocess.CompletedProcess[str]:

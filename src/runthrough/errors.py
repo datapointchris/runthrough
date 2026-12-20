@@ -24,5 +24,9 @@ class GuardRefused(RunthroughError):
     """A command the model wrote is one the guard will not run."""
 
 
+class TapeInvalid(RunthroughError):
+    """A tape file holds a value the recorder has no meaning for."""
+
+
 class StepTimedOut(RunthroughError):
     """A tape step was still running at its deadline, so the recording stopped."""

@@ -17,6 +17,7 @@ from typing import NamedTuple
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
 from runthrough.errors import ModelTimedOut
+from runthrough.recorder import Sandbox
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 COMMAND_HEADING = re.compile(r'(Available Commands:|Commands\s*$|Commands\s*[─╮])')
@@ -26,24 +27,24 @@ CHAINING = re.compile(r'[;&|`]|\$\(')
 REDIRECT = re.compile(r'(?:\d+|&)?>[>|]?\s*(&\d+|&-|[^\s|;&<>()]*)')
 WRITES_NO_FILE = re.compile(r'/dev/null|&(?:\d+|-)')
 
-TAPE_SCHEMA = """\
-{
+TAPE_SCHEMA = f"""\
+{{
   "name": "<2-4 word page name, title case>",
   "title": "<one line, sentence case, says what the sequence achieves>",
   "description": "<two or three sentences: what this shows and why the order matters>",
   "tags": ["<cli>", "<topic>", "<topic>"],
   "cli": "<cli>",
-  "sandbox": "none | xdg",
+  "sandbox": "{' | '.join(kind.value for kind in Sandbox)}",
   "columns": 100,
   "rows": 22,
   "typing_speed": 0.03,
   "max_gap": 1.0,
   "steps": [
-    {"narrate": "<one sentence, present tense, says what this step is for>",
+    {{"narrate": "<one sentence, present tense, says what this step is for>",
      "run": "<a single command>",
-     "pause": 3.0}
+     "pause": 3.0}}
   ]
-}"""
+}}"""
 
 
 def strip_ansi(text: str) -> str:
@@ -107,13 +108,13 @@ def gather_help(cli: str, budget: int) -> str:
 
 def author_tape(cli: str, question: str, help_text: str, force_sandbox: bool) -> dict:
     sandbox_rule = (
-        'Set `sandbox: xdg` on this tape.'
+        f'Set `sandbox: {Sandbox.XDG.value}` on this tape.'
         if force_sandbox
         else (
-            'Set `sandbox: xdg` if ANY step creates, edits or deletes data — that '
+            f'Set `sandbox: {Sandbox.XDG.value}` if ANY step creates, edits or deletes data — that '
             'points the XDG roots at a sandbox directory beside the recording, away '
             "from the user's own data, and that directory is kept between recordings. "
-            'Use `sandbox: none` only when every step is purely a read.'
+            f'Use `sandbox: {Sandbox.NONE.value}` only when every step is purely a read.'
         )
     )
 

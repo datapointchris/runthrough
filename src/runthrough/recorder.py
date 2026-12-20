@@ -24,14 +24,17 @@ import sys
 import termios
 import time
 from dataclasses import dataclass
+from enum import StrEnum
 from itertools import chain
 from pathlib import Path
+from typing import assert_never
 
 import pyte
 import yaml
 
 from runthrough import config as config_module
 from runthrough.errors import StepTimedOut
+from runthrough.errors import TapeInvalid
 from runthrough.shell_grammar import RESERVED_WORDS
 
 PROMPT = '\x1b[32m❯\x1b[0m '
@@ -229,6 +232,13 @@ class Step:
     pause: float
 
 
+class Sandbox(StrEnum):
+    """Where a tape's steps keep their local state."""
+
+    NONE = 'none'  # the user's own XDG roots
+    XDG = 'xdg'  # the four XDG roots redirected into sandbox/ beside the page
+
+
 @dataclass
 class Tape:
     name: str
@@ -236,13 +246,21 @@ class Tape:
     description: str
     tags: list[str]
     cli: str
-    sandbox: str
+    sandbox: Sandbox
     columns: int
     rows: int
     typing_speed: float
     max_gap: float
     env: dict[str, str]
     steps: list[Step]
+
+
+def read_sandbox(value: object, path: Path) -> Sandbox:
+    try:
+        return Sandbox(str(value))
+    except ValueError:
+        kinds = ', '.join(kind.value for kind in Sandbox)
+        raise TapeInvalid(f'{path}: sandbox is {value!r}, and a tape takes one of: {kinds}') from None
 
 
 def load_tape(path: Path) -> Tape:
@@ -261,7 +279,7 @@ def load_tape(path: Path) -> Tape:
         description=raw.get('description', '').strip(),
         tags=raw.get('tags', []),
         cli=raw.get('cli', ''),
-        sandbox=raw.get('sandbox', 'none'),
+        sandbox=read_sandbox(raw.get('sandbox', Sandbox.NONE), path),
         columns=int(raw.get('columns', 100)),
         rows=int(raw.get('rows', 24)),
         typing_speed=float(raw.get('typing_speed', 0.035)),
@@ -294,16 +312,21 @@ def build_environment(tape: Tape, sandbox_root: Path) -> dict[str, str]:
     )
     environment.pop('NO_COLOR', None)
 
-    if tape.sandbox == 'xdg':
-        for variable, leaf in (
-            ('XDG_DATA_HOME', 'data'),
-            ('XDG_CONFIG_HOME', 'config'),
-            ('XDG_STATE_HOME', 'state'),
-            ('XDG_CACHE_HOME', 'cache'),
-        ):
-            directory = sandbox_root / leaf
-            directory.mkdir(parents=True, exist_ok=True)
-            environment[variable] = str(directory)
+    match tape.sandbox:
+        case Sandbox.NONE:
+            pass
+        case Sandbox.XDG:
+            for variable, leaf in (
+                ('XDG_DATA_HOME', 'data'),
+                ('XDG_CONFIG_HOME', 'config'),
+                ('XDG_STATE_HOME', 'state'),
+                ('XDG_CACHE_HOME', 'cache'),
+            ):
+                directory = sandbox_root / leaf
+                directory.mkdir(parents=True, exist_ok=True)
+                environment[variable] = str(directory)
+        case unknown:
+            assert_never(unknown)
 
     environment.update(tape.env)
     return environment

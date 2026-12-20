@@ -24,6 +24,7 @@ from runthrough import ask as ask_module
 from runthrough import config as config_module
 from runthrough import investigate as investigate_module
 from runthrough.errors import RunthroughError
+from runthrough.recorder import Sandbox
 from runthrough.recorder import record
 
 
@@ -295,7 +296,7 @@ def ask(
     err.print('authoring tape')
     tape = ask_module.validate_tape(ask_module.author_tape(cli, asked, help_text, sandbox), cli)
     if sandbox:
-        tape['sandbox'] = 'xdg'
+        tape['sandbox'] = Sandbox.XDG.value
 
     produce(tape, asked, library, confirm=confirm, watch=watch)
 
