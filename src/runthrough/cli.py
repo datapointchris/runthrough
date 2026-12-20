@@ -270,6 +270,12 @@ def choose_tape(given: str | None, library: Path) -> Path:
     if given and Path(given).expanduser().is_file():
         return Path(given).expanduser()
     kept = kept_tapes(library)
+    if given and names_a_file(given):
+        err.print(f'{given}: no such tape file.', markup=False, highlight=False)
+        if kept:
+            err.print('Play a kept demo by number instead:', markup=False)
+            print_numbered(kept)
+            raise typer.Exit(1)
     if not kept:
         err.print(f'No demos kept in {library} yet. Make one with:  runthrough ask --cli git "what changed"', markup=False)
         raise typer.Exit(1)
@@ -286,9 +292,18 @@ def choose_tape(given: str | None, library: Path) -> Path:
     matches = exact or [e for e in kept if wanted in e['name'].lower() or wanted in stem(e)]
     if len(matches) == 1:
         return Path(matches[0]['tape'])
-    err.print(f'{"Several" if matches else "No"} kept demos match "{given}". Pick one by number:', markup=False)
+    if given.isdigit() and not matches:
+        numbers = '1' if len(kept) == 1 else f'1 to {len(kept)}'
+        err.print(f'There is no demo {given}. Pick one from {numbers}:', markup=False, highlight=False)
+    else:
+        err.print(f'{"Several" if matches else "No"} kept demos match "{given}". Pick one by number:', markup=False)
     print_numbered(kept)
     raise typer.Exit(1)
+
+
+def names_a_file(given: str) -> bool:
+    """Whether what was typed after `play` reads as a tape's path rather than a name."""
+    return '/' in given or given.endswith(('.yml', '.yaml'))
 
 
 @app.command(
