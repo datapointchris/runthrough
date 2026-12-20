@@ -12,6 +12,8 @@ from typing import Any
 
 import yaml
 
+from runthrough.errors import YamlInvalid
+
 try:
     from yaml import CSafeLoader as SafeLoader
 except ImportError:  # a PyYAML built without libyaml
@@ -19,6 +21,14 @@ except ImportError:  # a PyYAML built without libyaml
 
 
 def read(path: Path) -> Any:
-    """The YAML document in `path`, or None for an empty file."""
-    with path.open('rb') as handle:
-        return yaml.load(handle, Loader=SafeLoader)  # noqa: S506 - SafeLoader builds plain values only
+    """The YAML document in `path`, or None for an empty file.
+
+    A file that does not parse is named with the line and column where parsing
+    stopped, counted from 1 as an editor counts them."""
+    try:
+        with path.open('rb') as handle:
+            return yaml.load(handle, Loader=SafeLoader)  # noqa: S506 - SafeLoader builds plain values only
+    except yaml.YAMLError as error:
+        mark = getattr(error, 'problem_mark', None)
+        where = f' at line {mark.line + 1}, column {mark.column + 1}' if mark is not None else ''
+        raise YamlInvalid(f'{path}: not valid YAML{where}') from None

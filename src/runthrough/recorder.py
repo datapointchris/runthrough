@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from itertools import chain
 from pathlib import Path
+from typing import Any
 from typing import assert_never
 
 import pyte
@@ -261,16 +262,35 @@ def read_sandbox(value: object, path: Path) -> Sandbox:
         raise TapeInvalid(f'{path}: sandbox is {value!r}, and a tape takes one of: {kinds}') from None
 
 
+def read_number[N: (int, float)](fields: dict, key: str, default: N, path: Path, where: str = '') -> N:
+    """A numeric field, or a TapeInvalid naming the field and the value it holds."""
+    value = fields.get(key, default)
+    try:
+        return type(default)(value)
+    except (TypeError, ValueError):
+        raise TapeInvalid(f'{path}: {where}{key} is {value!r}, and it takes a number') from None
+
+
 def load_tape(path: Path) -> Tape:
-    raw = yaml_files.read(path)
-    steps = [
-        Step(
-            command=entry['run'],
-            narration=entry.get('narrate', ''),
-            pause=float(entry.get('pause', 1.5)),
+    document = yaml_files.read(path)
+    if not isinstance(document, dict):
+        raise TapeInvalid(f'{path}: holds no tape. A tape is a mapping with a title: and a list of steps:')
+    raw: dict[str, Any] = document
+    if 'title' not in raw:
+        raise TapeInvalid(f"{path}: no title:, the page's heading")
+    if not isinstance(raw.get('steps'), list):
+        raise TapeInvalid(f'{path}: no steps:, the list of commands the demo types')
+    steps = []
+    for number, entry in enumerate(raw['steps'], 1):
+        if not isinstance(entry, dict) or 'run' not in entry:
+            raise TapeInvalid(f'{path}: step {number} has no run:, the command it types')
+        steps.append(
+            Step(
+                command=entry['run'],
+                narration=entry.get('narrate', ''),
+                pause=read_number(entry, 'pause', 1.5, path, f'step {number} '),
+            )
         )
-        for entry in raw['steps']
-    ]
     return Tape(
         name=raw.get('name', raw['title']),
         title=raw['title'],
@@ -278,10 +298,10 @@ def load_tape(path: Path) -> Tape:
         tags=raw.get('tags', []),
         cli=raw.get('cli', ''),
         sandbox=read_sandbox(raw.get('sandbox', Sandbox.NONE), path),
-        columns=int(raw.get('columns', 100)),
-        rows=int(raw.get('rows', 24)),
-        typing_speed=float(raw.get('typing_speed', 0.035)),
-        max_gap=float(raw.get('max_gap', 1.2)),
+        columns=read_number(raw, 'columns', 100, path),
+        rows=read_number(raw, 'rows', 24, path),
+        typing_speed=read_number(raw, 'typing_speed', 0.035, path),
+        max_gap=read_number(raw, 'max_gap', 1.2, path),
         env={key: str(value) for key, value in (raw.get('env') or {}).items()},
         steps=steps,
     )

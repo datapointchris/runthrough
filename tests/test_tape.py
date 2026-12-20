@@ -9,6 +9,8 @@ from runthrough.ask import parse_tape
 from runthrough.ask import strip_ansi
 from runthrough.ask import strip_fences
 from runthrough.errors import ModelFailed
+from runthrough.errors import RunthroughError
+from runthrough.recorder import load_tape
 from runthrough.recorder import mix
 
 RICH_HELP = """\
@@ -47,6 +49,25 @@ class TestParseTape:
     def test_missing_json_is_an_error_naming_what_came_back(self):
         with pytest.raises(ModelFailed, match='did not return a tape'):
             parse_tape('I cannot do that.')
+
+
+@pytest.mark.parametrize(
+    'body',
+    [
+        pytest.param('title: A\nsteps:\n- run: ls\n  narrate: [one\n', id='not valid YAML'),
+        pytest.param('- run: ls\n', id='a list, not a tape'),
+        pytest.param('steps:\n- run: ls\n', id='no title'),
+        pytest.param('title: A\n', id='no steps'),
+        pytest.param('title: A\nsteps:\n- narrate: lists files\n', id='a step with no run'),
+        pytest.param('title: A\ncolumns: wide\nsteps:\n- run: ls\n', id='a number that is not one'),
+    ],
+)
+def test_a_hand_written_tape_that_cannot_play_is_a_fault_cli_main_prints(tmp_path, body):
+    """`main` prints a RunthroughError as one line; anything else reaches the user as a traceback."""
+    tape = tmp_path / 'demo.tape.yml'
+    tape.write_text(body)
+    with pytest.raises(RunthroughError):
+        load_tape(tape)
 
 
 class TestStripFences:
