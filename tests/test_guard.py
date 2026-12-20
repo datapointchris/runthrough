@@ -59,6 +59,7 @@ class TestCheckCommand:
             "awk -F'|' '{print $2}' notes.txt",
             'rg deploy src/',
             'rg do notes.txt',
+            'date -d yesterday +%F',
         ],
     )
     def test_accepts_what_a_person_would_type(self, command):
@@ -97,6 +98,9 @@ class TestCheckCommand:
             'find . -fprint out.txt',
             'fd -e md -x cat',
             'zoxide add /tmp',
+            'date -s tomorrow',
+            'date 010112002027',
+            'hostname staging',
         ],
     )
     def test_rejects_what_a_person_would_not_type_inline(self, command):

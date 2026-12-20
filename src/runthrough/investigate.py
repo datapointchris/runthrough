@@ -18,6 +18,7 @@ import subprocess
 import sys
 import textwrap
 from collections.abc import Callable
+from collections.abc import Set
 
 from runthrough import config as config_module
 from runthrough.ask import ask_model
@@ -28,44 +29,6 @@ from runthrough.ask import strip_ansi
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
 
-READ_COMMANDS = {
-    'awk',
-    'bat',
-    'cat',
-    'column',
-    'comm',
-    'cut',
-    'date',
-    'df',
-    'diff',
-    'du',
-    'echo',
-    'eza',
-    'fd',
-    'file',
-    'find',
-    'grep',
-    'head',
-    'hostname',
-    'jq',
-    'ls',
-    'nl',
-    'paste',
-    'printf',
-    'rg',
-    'sed',
-    'sort',
-    'stat',
-    'tail',
-    'tokei',
-    'tr',
-    'uname',
-    'uniq',
-    'wc',
-    'which',
-    'yq',
-    'zoxide',
-}
 MUTATING_WORDS = {
     'add',
     'apply',
@@ -123,6 +86,11 @@ def awk_program_writes(program: str) -> bool:
     return '|' in code or bool(re.search(r'\bsystem\s*\(', code))
 
 
+def date_operand_sets_clock(operand: str) -> bool:
+    """`date +FORMAT` prints. Any other operand, such as `010112002027`, sets the clock."""
+    return not operand.startswith('+')
+
+
 @dc.dataclass(frozen=True)
 class WritingArguments:
     """What makes one allowlisted read command write a file or run another program."""
@@ -134,12 +102,16 @@ class WritingArguments:
     # Short flags whose value ends a bundle, so `-F,` or `-ojson` is never read as flags.
     takes_value: str = ''
     long_values: frozenset[str] = frozenset()
-    operands: int | None = None  # uniq writes its second operand
-    # Reads a sed script or an awk program, given as an operand or as a script flag's value.
+    operands: int | None = None  # uniq writes its second operand, hostname its first
+    # Reads each operand, and each script flag's value: a sed script, an awk program,
+    # or date's operand.
     script: Callable[[str], bool] | None = None
     script_flags: frozenset[str] = frozenset()
 
 
+# The read-only allowlist. Each command declares what makes it write, so a command
+# added here is never allowed without that question answered. An empty
+# WritingArguments declares that no argument writes.
 WRITING_ARGUMENTS = {
     'awk': WritingArguments(
         letters='dDEfilop',
@@ -149,11 +121,32 @@ WRITING_ARGUMENTS = {
         script_flags=frozenset({'--source'}),
     ),
     'bat': WritingArguments(long_flags=frozenset({'--pager'}), subcommands=frozenset({'cache'})),
+    'cat': WritingArguments(),
+    'column': WritingArguments(),
+    'comm': WritingArguments(),
+    'cut': WritingArguments(),
+    # `-Iseconds` reads as carrying `-s`, which refuses a harmless form rather than
+    # letting an attached value hide a `-s`.
+    'date': WritingArguments(letters='s', long_flags=frozenset({'--set'}), takes_value='dfr', script=date_operand_sets_clock),
+    'df': WritingArguments(),
+    'diff': WritingArguments(),
+    'du': WritingArguments(),
+    'echo': WritingArguments(),
+    'eza': WritingArguments(),
     'fd': WritingArguments(letters='xX', long_flags=frozenset({'--exec', '--exec-batch'}), takes_value='cCdEejoSt'),
     'file': WritingArguments(letters='C', long_flags=frozenset({'--compile'}), takes_value='eFfmP'),
     'find': WritingArguments(
         primaries=frozenset({'-delete', '-exec', '-execdir', '-fls', '-fprint', '-fprint0', '-fprintf', '-ok', '-okdir'}),
     ),
+    'grep': WritingArguments(),
+    'head': WritingArguments(),
+    # An operand or `-F` sets the hostname, and `-b` sets one where none is set.
+    'hostname': WritingArguments(letters='bF', long_flags=frozenset({'--boot', '--file'}), operands=0),
+    'jq': WritingArguments(),
+    'ls': WritingArguments(),
+    'nl': WritingArguments(),
+    'paste': WritingArguments(),
+    'printf': WritingArguments(),
     'rg': WritingArguments(long_flags=frozenset({'--pre'})),
     'sed': WritingArguments(
         letters='fi',
@@ -163,14 +156,22 @@ WRITING_ARGUMENTS = {
         script_flags=frozenset({'--expression'}),
     ),
     'sort': WritingArguments(letters='o', long_flags=frozenset({'--compress-program', '--output'}), takes_value='kSTt'),
+    'stat': WritingArguments(),
+    'tail': WritingArguments(),
+    'tokei': WritingArguments(),
+    'tr': WritingArguments(),
+    'uname': WritingArguments(),
     'uniq': WritingArguments(
         takes_value='fsw',
         long_values=frozenset({'--check-chars', '--skip-chars', '--skip-fields'}),
         operands=1,
     ),
+    'wc': WritingArguments(),
+    'which': WritingArguments(),
     'yq': WritingArguments(letters='is', long_flags=frozenset({'--inplace', '--split-exp'}), takes_value='fIop'),
     'zoxide': WritingArguments(subcommands=frozenset({'add', 'edit', 'import', 'remove'})),
 }
+READ_COMMANDS = frozenset(WRITING_ARGUMENTS)
 
 
 def writing_argument(words: list[str]) -> str | None:
@@ -299,7 +300,7 @@ def route(question: str, routing: config_module.Routing) -> list[str]:
     return [str(item) for item in json.loads(match.group(0))]
 
 
-def probe(question: str, help_text: str, allowed: set[str]) -> str:
+def probe(question: str, help_text: str, allowed: Set[str]) -> str:
     """Help text says what the flags are; it never says what the values look like.
     Without a look at real output the model invents plausible field names and greps
     for a hostname the records do not contain."""
@@ -430,7 +431,7 @@ def segments(command: str) -> list[str]:
     return pieces
 
 
-def check_command(command: str, allowed: set[str]) -> None:
+def check_command(command: str, allowed: Set[str]) -> None:
     if len(command) > 160:
         raise GuardRefused(f'too long to be typed by hand ({len(command)} chars): {command}')
     if FORBIDDEN.search(command):
