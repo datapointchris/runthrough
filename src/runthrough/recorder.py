@@ -32,6 +32,7 @@ import yaml
 
 from runthrough import config as config_module
 from runthrough.errors import StepTimedOut
+from runthrough.shell_grammar import RESERVED_WORDS
 
 PROMPT = '\x1b[32m❯\x1b[0m '
 
@@ -144,24 +145,6 @@ def font_face_rules(codepoints: set[int]) -> tuple[str, str]:
 
 
 PRECOMMANDS = {'sudo', 'doas', 'env', 'command', 'nohup', 'time', 'exec', 'builtin'}
-RESERVED_WORDS = {
-    'if',
-    'then',
-    'else',
-    'elif',
-    'fi',
-    'for',
-    'while',
-    'until',
-    'do',
-    'done',
-    'case',
-    'esac',
-    'select',
-    'function',
-    'repeat',
-    'coproc',
-}
 SGR_CODES = {'red': '31', 'green': '32', 'yellow': '33', 'bold': '1', 'underline': '4'}
 
 

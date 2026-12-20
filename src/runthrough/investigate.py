@@ -28,6 +28,7 @@ from runthrough.ask import request_tape
 from runthrough.ask import strip_ansi
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
+from runthrough.shell_grammar import RESERVED_WORDS
 
 MUTATING_WORDS = {
     'add',
@@ -220,9 +221,6 @@ def writing_argument(words: list[str]) -> str | None:
 
 
 FORBIDDEN = re.compile(r"(&&|\|\||;|`|\bsudo\b|\bssh\b|-c\s+['\"])")
-# The shell reads these as keywords only at command position. Anywhere else they are
-# data: `rg do notes.txt` searches for the word.
-SHELL_KEYWORDS = {'do', 'done', 'fi', 'for', 'function', 'if', 'then', 'until', 'while'}
 
 TAPE_SCHEMA = """\
 {
@@ -448,7 +446,7 @@ def check_command(command: str, allowed: Set[str]) -> None:
             raise GuardRefused(f'unbalanced quoting: {command}') from None
         if not words:
             continue
-        if words[0] in SHELL_KEYWORDS:
+        if words[0] in RESERVED_WORDS:
             raise GuardRefused(f'not something a person types inline: {command}')
         if words[0] not in allowed:
             raise GuardRefused(f'command not in the read-only allowlist: {words[0]}')
