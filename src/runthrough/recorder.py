@@ -33,6 +33,7 @@ import pyte
 import yaml
 
 from runthrough import config as config_module
+from runthrough import processes
 from runthrough.errors import StepTimedOut
 from runthrough.errors import TapeInvalid
 from runthrough.shell_grammar import RESERVED_WORDS
@@ -87,13 +88,10 @@ FONT_FAMILY, FONT_SIZE = load_terminal_font(TERMINAL, CONFIG.appearance)
 def resolve_font_file(family: str, bold: bool) -> Path | None:
     query = f'{family}:bold' if bold else family
     try:
-        result = subprocess.run(
-            ['fc-match', '-f', '%{file}', query],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
+        result = processes.run(['fc-match', '-f', '%{file}', query], timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
         return None
     path = Path(result.stdout.strip())
     return path if path.is_file() else None
@@ -349,16 +347,7 @@ def execute_in_pty(
 
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
 
-    process = subprocess.Popen(
-        command,
-        shell=True,
-        stdin=slave,
-        stdout=slave,
-        stderr=slave,
-        env=environment,
-        close_fds=True,
-        start_new_session=True,
-    )
+    process = processes.spawn_on_terminal(command, environment, slave)
     os.close(slave)
 
     events: list[tuple[float, bytes]] = []

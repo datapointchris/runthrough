@@ -8,7 +8,6 @@ import platform
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import Annotated
@@ -23,6 +22,7 @@ from rich.console import Console
 from runthrough import ask as ask_module
 from runthrough import config as config_module
 from runthrough import investigate as investigate_module
+from runthrough import processes
 from runthrough.errors import RunthroughError
 from runthrough.recorder import Sandbox
 from runthrough.recorder import record
@@ -118,12 +118,7 @@ def root(
 
 def open_page(path: Path) -> None:
     opener = 'open' if platform.system() == 'Darwin' else 'xdg-open'
-    subprocess.Popen(
-        [opener, path.resolve().as_uri()],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    processes.spawn_detached([opener, path.resolve().as_uri()])
 
 
 def preflight(cli: str | None = None, routing: config_module.Routing | None = None) -> None:

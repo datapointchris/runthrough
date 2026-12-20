@@ -128,12 +128,23 @@ select = [
 ignore = [
     "SIM108",  # ternary operator — often less readable
 ]
+# banned-api below holds every process behind runthrough.processes.
+extend-select = ["TID251"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
+"src/runthrough/processes.py" = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"subprocess.run".msg = "Start a process through runthrough.processes."
+"subprocess.Popen".msg = "Start a process through runthrough.processes."
+"subprocess.call".msg = "Start a process through runthrough.processes."
+"subprocess.check_call".msg = "Start a process through runthrough.processes."
+"subprocess.check_output".msg = "Start a process through runthrough.processes."
+"os.system".msg = "Start a process through runthrough.processes."
 
 [tool.ruff.lint.flake8-import-conventions]
 banned-from = ["datetime", "pyspark.sql.functions", "pyspark.sql.types"]

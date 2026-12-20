@@ -49,16 +49,20 @@ without a model call:
 - `--safe-mode` keeps the user's CLAUDE.md, skills, hooks and MCP servers out of a call that
   answers only from its stdin.
 
-**Every shell command line runs through `run_shell` in `investigate.py`**: the two routing
-commands from the config and each probe that passed `check_command`. A timeout or error
-translation for them changes there once. The direct process calls outside the two doors are
-named, and nothing else spawns a process:
+**Every process starts through `processes.py`**, and ruff's banned-api refuses a direct
+`subprocess` call in any other file. A timeout, the stream handling or a test stub attaches there
+once. Each caller keeps its own except clause, because each decides what a failed process means:
 
-- `recorder.py` runs each tape step under a pty through `subprocess.Popen`, because the screen is
-  read from the terminal it drives.
-- `open_page` in `cli.py` starts the system opener detached, and waits for nothing.
-- `run_help` and `claude_logged_in` in `ask.py`, and `resolve_font_file`'s `fc-match` in
-  `recorder.py`, run a fixed argv with no shell.
+- `run` runs a fixed argv with no shell: `ask_model`'s `claude -p`, `run_help`,
+  `claude_logged_in`, and `resolve_font_file`'s `fc-match`.
+- `run_shell` runs a shell command line: the two routing commands from the config, and each
+  probe that passed `check_command`.
+- `spawn_on_terminal` starts each tape step under the recorder's pty, because the screen is read
+  from the terminal it drives.
+- `spawn_detached` starts the system opener for `open_page`, and waits for nothing.
+
+`update` and the update notice reach the network through pyselfupdate, which this repo does not
+wrap again.
 
 **Every command `investigate` generates passes `check_command` before it runs**, and every step
 `ask` writes passes `validate_tape`. What the code gets right that was a bug first, each pinned

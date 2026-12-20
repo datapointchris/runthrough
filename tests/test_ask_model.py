@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from runthrough import ask
+from runthrough import processes
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def recorded_argv(monkeypatch):
         seen['argv'] = argv
         return Completed()
 
-    monkeypatch.setattr(ask.subprocess, 'run', fake_run)
+    monkeypatch.setattr(processes, 'run', fake_run)
     ask.ask_model('a prompt')
     return seen['argv']
 

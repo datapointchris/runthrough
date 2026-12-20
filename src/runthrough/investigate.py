@@ -14,13 +14,13 @@ import dataclasses as dc
 import json
 import re
 import shlex
-import subprocess
 import sys
 import textwrap
 from collections.abc import Callable
 from collections.abc import Set
 
 from runthrough import config as config_module
+from runthrough import processes
 from runthrough.ask import ask_model
 from runthrough.ask import file_redirect
 from runthrough.ask import gather_help
@@ -246,23 +246,9 @@ TAPE_SCHEMA = f"""\
 }}"""
 
 
-def run_shell(command: str, timeout: int = 60) -> subprocess.CompletedProcess[str]:
-    """The one door for a shell command line: the routing commands from the user's
-    config, and the probe commands that passed `check_command`. Shell, because both
-    carry pipes a person writes. Its timeout and error handling live here once."""
-    return subprocess.run(
-        command,
-        shell=True,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
-
-
 def run_configured(command: str, timeout: int = 60) -> str:
     """Run one of the two routing commands this machine supplies."""
-    return strip_ansi(run_shell(command, timeout).stdout)
+    return strip_ansi(processes.run_shell(command, timeout).stdout)
 
 
 def registry_roster(routing: config_module.Routing) -> str:
@@ -361,7 +347,7 @@ def probe(question: str, help_text: str, allowed: Set[str]) -> str:
             print(f'  skipped probe ({refusal})', file=sys.stderr)
             continue
         print(f'  probing: {command}', file=sys.stderr)
-        result = run_shell(command)
+        result = processes.run_shell(command)
         output = strip_ansi(result.stdout or result.stderr)[:1500]
         observations.append(f'$ {command}\n{output.rstrip()}')
     return '\n\n'.join(observations)
