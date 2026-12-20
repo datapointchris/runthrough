@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import textwrap
+from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
 from runthrough import processes
@@ -27,6 +28,9 @@ CHAINING = re.compile(r'[;&|`]|\$\(')
 # An output redirect: an optional descriptor or `&`, then `>`, `>>` or `>|`, then its target.
 REDIRECT = re.compile(r'(?:\d+|&)?>[>|]?\s*(&\d+|&-|[^\s|;&<>()]*)')
 WRITES_NO_FILE = re.compile(r'/dev/null|&(?:\d+|-)')
+# `--help` pages read at once. Each is a short-lived process, so a few keep the
+# walk waiting on the slowest page without starting a whole level at the same time.
+HELP_WORKERS = 8
 
 TAPE_SCHEMA = f"""\
 {{
@@ -85,28 +89,36 @@ def help_block(path: list[str], text: str) -> str:
 
 def gather_help(cli: str, budget: int) -> str:
     """Walk the subcommand tree breadth-first until the budget runs out, so a big
-    CLI spends its allowance on breadth rather than exhausting it on one branch."""
+    CLI spends its allowance on breadth rather than exhausting it on one branch.
+
+    The pages of one level depend on nothing but the level above, so each level's
+    `--help` calls run at once and the walk waits on its slowest page rather than on
+    every startup in turn. The pages are then taken in queue order, so what is
+    gathered is the same as reading them one by one."""
     collected: list[str] = []
     spent = 0
-    queue: list[list[str]] = [[cli]]
+    level: list[list[str]] = [[cli]]
     seen: set[tuple[str, ...]] = set()
 
-    while queue and spent < budget:
-        path = queue.pop(0)
-        key = tuple(path)
-        if key in seen:
-            continue
-        seen.add(key)
+    with ThreadPoolExecutor(max_workers=HELP_WORKERS) as pool:
+        while level and spent < budget:
+            paths = []
+            for path in level:
+                if tuple(path) not in seen:
+                    seen.add(tuple(path))
+                    paths.append(path)
+            level = []
+            for path, text in zip(paths, pool.map(run_help, paths), strict=True):
+                if spent >= budget:
+                    break
+                if not text.strip():
+                    continue
+                block = help_block(path, text)
+                collected.append(block)
+                spent += len(block)
 
-        text = run_help(path)
-        if not text.strip():
-            continue
-        block = help_block(path, text)
-        collected.append(block)
-        spent += len(block)
-
-        if len(path) < 4:
-            queue.extend(path + [name] for name in extract_subcommands(text))
+                if len(path) < 4:
+                    level.extend(path + [name] for name in extract_subcommands(text))
 
     print(f'  read {len(collected)} help pages ({spent} chars)', file=sys.stderr)
     return '\n'.join(collected)
