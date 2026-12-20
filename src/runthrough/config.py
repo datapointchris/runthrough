@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
 
-import yaml
+from runthrough import yaml_files
 
 
 def xdg_config_home() -> Path:
@@ -95,7 +95,7 @@ def load(path: Path | None = None) -> Config:
     if not source.exists():
         return Config()
 
-    raw = yaml.safe_load(source.read_text()) or {}
+    raw = yaml_files.read(source) or {}
     routing = raw.get('routing') or {}
     appearance = raw.get('appearance') or {}
     terminal_config = appearance.get('terminal_config')

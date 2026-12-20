@@ -30,10 +30,10 @@ from pathlib import Path
 from typing import assert_never
 
 import pyte
-import yaml
 
 from runthrough import config as config_module
 from runthrough import processes
+from runthrough import yaml_files
 from runthrough.errors import StepTimedOut
 from runthrough.errors import TapeInvalid
 from runthrough.shell_grammar import RESERVED_WORDS
@@ -262,7 +262,7 @@ def read_sandbox(value: object, path: Path) -> Sandbox:
 
 
 def load_tape(path: Path) -> Tape:
-    raw = yaml.safe_load(path.read_text())
+    raw = yaml_files.read(path)
     steps = [
         Step(
             command=entry['run'],

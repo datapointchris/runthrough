@@ -23,6 +23,7 @@ from runthrough import ask as ask_module
 from runthrough import config as config_module
 from runthrough import investigate as investigate_module
 from runthrough import processes
+from runthrough import yaml_files
 from runthrough.errors import RunthroughError
 from runthrough.recorder import Sandbox
 from runthrough.recorder import record
@@ -207,7 +208,7 @@ def kept_tapes(library: Path) -> list[dict]:
     """Every tape in the library, in the order `library` numbers them."""
     kept = []
     for tape in sorted(library.glob(f'*{TAPE_SUFFIX}')):
-        loaded = yaml.safe_load(tape.read_text()) or {}
+        loaded = yaml_files.read(tape) or {}
         page = page_for(tape)
         kept.append(
             {
