@@ -393,7 +393,15 @@ def play(
         list[str] | None, typer.Argument(metavar='[DEMO...]', help='A number or name from library, or a tape file. Leave out to pick.')
     ] = None,
     refresh: Annotated[bool, typer.Option('--refresh', help="Run the demo's commands again and record a new page first.")] = False,
-    out: Annotated[Path | None, typer.Option('--out', metavar='PATH', help='Where the page is.')] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            '--out',
+            metavar='PATH',
+            help='Open the page at PATH, not the one beside the tape. '
+            'If PATH is missing, or with --refresh or --cast, run the tape and write the page there first.',
+        ),
+    ] = None,
     cast: Annotated[
         Path | None, typer.Option('--cast', metavar='PATH', help='Run the tape again and also write an asciicast v2 file there.')
     ] = None,
