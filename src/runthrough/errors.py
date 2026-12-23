@@ -20,6 +20,11 @@ class ModelTimedOut(ModelFailed):
     so `request_tape` lets this through instead of retrying it."""
 
 
+class RoutingFailed(RunthroughError):
+    """A routing command from the config failed or ran past its deadline, so what this
+    machine has is unknown rather than empty."""
+
+
 class GuardRefused(RunthroughError):
     """A command the model wrote is one the guard will not run."""
 

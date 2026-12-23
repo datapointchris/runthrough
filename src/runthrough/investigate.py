@@ -14,6 +14,7 @@ import dataclasses as dc
 import json
 import re
 import shlex
+import subprocess
 import sys
 import textwrap
 from collections.abc import Callable
@@ -32,6 +33,7 @@ from runthrough.ask import run_help
 from runthrough.ask import strip_ansi
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
+from runthrough.errors import RoutingFailed
 from runthrough.recorder import Sandbox
 from runthrough.shell_grammar import RESERVED_WORDS
 
@@ -247,8 +249,19 @@ TAPE_SCHEMA = f"""\
 
 
 def run_configured(command: str, timeout: int = 60) -> str:
-    """Run one of the two routing commands this machine supplies."""
-    return strip_ansi(processes.run_shell(command, timeout).stdout)
+    """Run one of the two routing commands this machine supplies.
+
+    A status of 1 with nothing printed is how grep says it found no match, so it is an
+    empty answer. Any other failure raises, because the router would otherwise choose
+    tools from a list nobody read."""
+    try:
+        result = processes.run_shell(command, timeout)
+    except subprocess.TimeoutExpired:
+        raise RoutingFailed(f'routing command still running after {timeout}s: {command}') from None
+    printed = strip_ansi(result.stderr.strip() or result.stdout.strip())
+    if result.returncode == 0 or (result.returncode == 1 and not printed):
+        return strip_ansi(result.stdout)
+    raise RoutingFailed(f'routing command exited {result.returncode}: {command}\n{printed[:400]}'.rstrip())
 
 
 def registry_roster(routing: config_module.Routing) -> str:
@@ -347,7 +360,12 @@ def probe(question: str, help_text: str, allowed: Set[str]) -> str:
             print(f'  skipped probe ({refusal})', file=sys.stderr)
             continue
         print(f'  probing: {command}', file=sys.stderr)
-        result = processes.run_shell(command)
+        try:
+            result = processes.run_shell(command)
+        except subprocess.TimeoutExpired as late:
+            print(f'  skipped probe (still running after {late.timeout}s): {command}', file=sys.stderr)
+            observations.append(f'$ {command}\n(output not read: still running after {late.timeout}s)')
+            continue
         output = strip_ansi(result.stdout or result.stderr)[:1500]
         observations.append(f'$ {command}\n{output.rstrip()}')
     return '\n\n'.join(observations)

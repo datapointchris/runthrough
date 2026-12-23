@@ -176,6 +176,9 @@ routing:
 ```
 
 Anything that prints a list works as an inventory. Anything that searches text works as a search.
+Exiting 1 and printing nothing means no match, as it does for `grep`. Any other failure, or 60
+seconds without finishing, stops `investigate` on a message naming the command, even where the
+command printed part of its answer.
 
 It runs both, and a model picks the tools whose help is worth reading. It reads that help, then
 **probes**. A model names two or three orienting commands, and each one runs for real. Their output
