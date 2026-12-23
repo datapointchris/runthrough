@@ -22,6 +22,7 @@ dev = [
     "pre-commit>=4.3.0",
     "pytest>=8.0.0",
     "ruff==0.17.1",
+    "types-pyyaml>=6.0",
 ]
 
 # The release tag is the version. python-semantic-release finds no file to
@@ -94,6 +95,11 @@ pretty = true
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_return_any = false
+
+# fontTools ships no types, and no stub package covers it.
+[[tool.mypy.overrides]]
+module = ["fontTools.*"]
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 140
