@@ -593,9 +593,9 @@ requires-dist = [
     { name = "fonttools", specifier = ">=4.53.0" },
     { name = "pyselfupdate", extras = ["typer"], specifier = ">=0.5.4" },
     { name = "pyte", specifier = ">=0.8.2" },
-    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "rich", specifier = ">=13.7.0" },
-    { name = "typer", specifier = ">=0.12.0" },
+    { name = "typer", specifier = ">=0.15.4" },
 ]
 
 [package.metadata.requires-dev]
