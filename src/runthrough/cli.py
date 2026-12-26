@@ -266,7 +266,11 @@ def stem(entry: dict) -> str:
 
 
 def choose_tape(given: str | None, library: Path) -> Path:
-    """Read a tape path, a number from `library`, or any part of a kept tape's name."""
+    """Read a tape path, a number from `library`, or any part of a kept tape's name.
+
+    What was typed that selects no single tape exits 2, the usage-error code, so a
+    caller can tell it from a recording that ran and failed. An empty library exits 1,
+    because no argument would select anything there."""
     if given and Path(given).expanduser().is_file():
         return Path(given).expanduser()
     kept = kept_tapes(library)
@@ -275,7 +279,7 @@ def choose_tape(given: str | None, library: Path) -> Path:
         if kept:
             err.print('Play a kept demo by number instead:', markup=False)
             print_numbered(kept)
-            raise typer.Exit(1)
+        raise typer.Exit(2)
     if not kept:
         err.print(f'No demos kept in {library} yet. Make one with:  runthrough ask --cli git "what changed"', markup=False)
         raise typer.Exit(1)
@@ -283,7 +287,7 @@ def choose_tape(given: str | None, library: Path) -> Path:
         print_numbered(kept)
         if not sys.stdin.isatty():
             err.print('Name one:  runthrough play <number or name>', markup=False)
-            raise typer.Exit(1)
+            raise typer.Exit(2)
         given = input('play which? ').strip()
     if given.isdigit() and 1 <= int(given) <= len(kept):
         return Path(kept[int(given) - 1]['tape'])
@@ -298,7 +302,7 @@ def choose_tape(given: str | None, library: Path) -> Path:
     else:
         err.print(f'{"Several" if matches else "No"} kept demos match "{given}". Pick one by number:', markup=False)
     print_numbered(kept)
-    raise typer.Exit(1)
+    raise typer.Exit(2)
 
 
 def names_a_file(given: str) -> bool:

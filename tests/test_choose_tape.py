@@ -16,8 +16,9 @@ def test_picks_by_number_name_part_or_path_and_refuses_an_ambiguous_part(tmp_pat
     assert choose_tape('2', tmp_path) == second
     assert choose_tape('who', tmp_path) == second
     assert choose_tape(str(second), tmp_path) == second
-    with pytest.raises(typer.Exit):
+    with pytest.raises(typer.Exit) as refused:
         choose_tape('changed', tmp_path)
+    assert refused.value.exit_code == 2
 
 
 def test_a_tape_that_does_not_parse_is_left_out_and_the_rest_still_number(tmp_path):
