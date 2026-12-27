@@ -19,6 +19,7 @@ from runthrough import processes
 from runthrough.errors import GuardRefused
 from runthrough.errors import ModelFailed
 from runthrough.errors import ModelTimedOut
+from runthrough.errors import ReplyUnreadable
 from runthrough.recorder import Sandbox
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
@@ -278,14 +279,16 @@ def request_tape(prompt: str) -> dict:
     gone rather than malformed, and nothing in the reply can be salvaged.
 
     `authored_by` is stamped after parsing and replaces anything the model wrote
-    there, because a model naming itself would be attesting to its own identity."""
+    there, because a model naming itself would be attesting to its own identity.
+
+    Only a reply that held no readable tape is asked again. A `claude` call that
+    failed or timed out passes straight through, because its message is the
+    evidence and a second call would fail the same way."""
     try:
         reply = ask_model(prompt)
         tape = parse_tape(reply.text)
-    except ModelTimedOut:
-        raise
-    except ModelFailed:
-        print('  no JSON in the reply, asking again', file=sys.stderr)
+    except ReplyUnreadable:
+        print('  no readable tape in the reply, asking again', file=sys.stderr)
         reply = ask_model(prompt + NUDGE)
         tape = parse_tape(reply.text)
     tape['authored_by'] = {'model': reply.model, 'claude_version': reply.claude_version}
@@ -305,8 +308,11 @@ def parse_tape(raw: str) -> dict:
     what YAML would read as a plain scalar, and the tape fails to load."""
     match = re.search(r'\{.*\}', strip_fences(raw), re.DOTALL)
     if not match:
-        raise ModelFailed(f'model did not return a tape:\n{raw[:400]}')
-    return json.loads(match.group(0))
+        raise ReplyUnreadable(f'model did not return a tape:\n{raw[:400]}')
+    try:
+        return json.loads(match.group(0))
+    except json.JSONDecodeError as fault:
+        raise ReplyUnreadable(f'model did not return a tape that parses ({fault}):\n{raw[:400]}') from None
 
 
 def file_redirect(command: str) -> str | None:

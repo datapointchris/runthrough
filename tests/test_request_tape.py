@@ -56,6 +56,18 @@ class TestRequestTape:
         assert prompts[0] == 'go'
         assert 'the only thing read' in prompts[1]
 
+    def test_a_failed_claude_call_is_not_retried(self, monkeypatch):
+        calls: list[str] = []
+
+        def failing_ask_model(prompt: str, **_: object) -> ask.Reply:
+            calls.append(prompt)
+            raise ModelFailed('claude failed: error_max_turns')
+
+        monkeypatch.setattr(ask, 'ask_model', failing_ask_model)
+        with pytest.raises(ModelFailed, match='error_max_turns'):
+            ask.request_tape('go')
+        assert calls == ['go']
+
     def test_two_bad_replies_give_up_rather_than_loop(self, replies):
         prompts = replies(CLOSING_REMARK, CLOSING_REMARK)
         with pytest.raises(ModelFailed, match='did not return a tape'):

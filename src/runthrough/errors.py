@@ -15,6 +15,11 @@ class ModelFailed(RunthroughError):
     """`claude` failed, or its reply held no tape or list to read."""
 
 
+class ReplyUnreadable(ModelFailed):
+    """`claude` answered, but its reply held no tape or list that parses. The call
+    itself succeeded, so asking again can recover it."""
+
+
 class ModelTimedOut(ModelFailed):
     """`claude` ran past its deadline. Asking again would wait as long a second time,
     so `request_tape` lets this through instead of retrying it."""

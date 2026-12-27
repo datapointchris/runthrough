@@ -8,7 +8,7 @@ from runthrough.ask import extract_subcommands
 from runthrough.ask import parse_tape
 from runthrough.ask import strip_ansi
 from runthrough.ask import strip_fences
-from runthrough.errors import ModelFailed
+from runthrough.errors import ReplyUnreadable
 from runthrough.errors import RunthroughError
 from runthrough.recorder import load_tape
 from runthrough.recorder import mix
@@ -46,9 +46,11 @@ class TestParseTape:
         tape = parse_tape('Here is the tape:\n{"name": "A", "steps": []}\nHope that helps.')
         assert tape['name'] == 'A'
 
-    def test_missing_json_is_an_error_naming_what_came_back(self):
-        with pytest.raises(ModelFailed, match='did not return a tape'):
-            parse_tape('I cannot do that.')
+    @pytest.mark.parametrize('raw', ['I cannot do that.', 'The tape is {"name": "A", steps: []}'])
+    def test_a_reply_with_no_readable_tape_is_unreadable_and_names_what_came_back(self, raw):
+        with pytest.raises(ReplyUnreadable, match='did not return a tape') as fault:
+            parse_tape(raw)
+        assert raw in str(fault.value)
 
 
 @pytest.mark.parametrize(

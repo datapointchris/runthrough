@@ -32,7 +32,7 @@ from runthrough.ask import require_steps
 from runthrough.ask import run_help
 from runthrough.ask import strip_ansi
 from runthrough.errors import GuardRefused
-from runthrough.errors import ModelFailed
+from runthrough.errors import ReplyUnreadable
 from runthrough.errors import RoutingFailed
 from runthrough.recorder import Sandbox
 from runthrough.shell_grammar import RESERVED_WORDS
@@ -298,8 +298,20 @@ def route(question: str, routing: config_module.Routing) -> list[str]:
     raw = ask_model(prompt).text
     match = re.search(r'\[.*\]', raw, re.DOTALL)
     if not match:
-        raise ModelFailed(f'router did not return a list:\n{raw}')
-    return [str(item) for item in json.loads(match.group(0))]
+        raise ReplyUnreadable(f'router did not return a list:\n{raw[:400]}')
+    return json_list(match.group(0), raw, 'router')
+
+
+def json_list(span: str, raw: str, asked: str) -> list[str]:
+    """The JSON list cut from a reply, each item as a string. A span that does not
+    parse raises `ReplyUnreadable` with the reply's head, so it reads as unread."""
+    try:
+        parsed = json.loads(span)
+    except json.JSONDecodeError as fault:
+        raise ReplyUnreadable(f'{asked} did not return a list that parses ({fault}):\n{raw[:400]}') from None
+    if not isinstance(parsed, list):
+        raise ReplyUnreadable(f'{asked} did not return a list:\n{raw[:400]}')
+    return [str(item) for item in parsed]
 
 
 def help_and_allowlist(paths: list[str], budget: int) -> tuple[str, frozenset[str]]:
@@ -353,7 +365,7 @@ def probe(question: str, help_text: str, allowed: Set[str]) -> str:
         return ''
 
     observations = []
-    for command in json.loads(match.group(0))[:3]:
+    for command in json_list(match.group(0), raw, 'probe')[:3]:
         try:
             check_command(command, allowed)
         except GuardRefused as refusal:
