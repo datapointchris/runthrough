@@ -352,14 +352,26 @@ def require_steps(tape: dict) -> list[dict]:
 
 
 def validate_tape(tape: dict, cli: str) -> dict:
+    """Pass a written tape only when every step passes `check_step`.
+
+    A refused step stops the run, so its refusal names the way to another tape:
+    the model writes a new one on each run."""
     for step in require_steps(tape):
-        command = step.get('run', '')
-        if CHAINING.search(command):
-            raise GuardRefused(f'refusing chained command: {command}')
-        if redirect := file_redirect(command):
-            raise GuardRefused(f'refusing a redirect that writes a file ({redirect}): {command}')
-        if command.split()[:1] != [cli]:
-            raise GuardRefused(f'refusing command that is not {cli}: {command}')
-        if asked := help_request(command.split()):
-            raise GuardRefused(f'refusing a step that prints help ({asked}) instead of doing the task: {command}')
+        try:
+            check_step(step.get('run', ''), cli)
+        except GuardRefused as refusal:
+            raise GuardRefused(
+                f'{refusal}\nThe model writes a new tape on each run, so run the same runthrough ask --cli {cli} command again.'
+            ) from refusal
     return tape
+
+
+def check_step(command: str, cli: str) -> None:
+    if CHAINING.search(command):
+        raise GuardRefused(f'refusing chained command: {command}')
+    if redirect := file_redirect(command):
+        raise GuardRefused(f'refusing a redirect that writes a file ({redirect}): {command}')
+    if command.split()[:1] != [cli]:
+        raise GuardRefused(f'refusing command that is not {cli}: {command}')
+    if asked := help_request(command.split()):
+        raise GuardRefused(f'refusing a step that prints help ({asked}) instead of doing the task: {command}')

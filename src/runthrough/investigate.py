@@ -331,9 +331,17 @@ def help_and_allowlist(paths: list[str], budget: int) -> tuple[str, frozenset[st
 
 
 def validate_tape(tape: dict, allowed: Set[str]) -> dict:
-    """Pass a written tape only when every step passes `check_command`."""
+    """Pass a written tape only when every step passes `check_command`.
+
+    A refused step stops the run, so its refusal names the way to another tape:
+    the model writes a new one on each run."""
     for step in require_steps(tape):
-        check_command(step['run'], allowed)
+        try:
+            check_command(step['run'], allowed)
+        except GuardRefused as refusal:
+            raise GuardRefused(
+                f'{refusal}\nThe model writes a new tape on each run, so run the same runthrough investigate command again.'
+            ) from refusal
     return tape
 
 
@@ -493,7 +501,7 @@ def check_command(command: str, allowed: Set[str]) -> None:
         if words[0] in RESERVED_WORDS:
             raise GuardRefused(f'not something a person types inline: {command}')
         if words[0] not in allowed:
-            raise GuardRefused(f'command not in the read-only allowlist: {words[0]}')
+            raise GuardRefused(f'command not in the read-only allowlist: {words[0]}. Allowed: {", ".join(sorted(allowed))}')
         if writer := writing_argument(words):
             raise GuardRefused(f'refusing {writer}, which lets {words[0]} write a file or run a command: {command}')
         if words[0] in READ_COMMANDS:
