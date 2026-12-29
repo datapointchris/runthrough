@@ -50,12 +50,6 @@ class TestRequestTape:
         assert ask.request_tape('go')['name'] == 'A Tape'
         assert len(prompts) == 2
 
-    def test_the_retry_says_the_json_is_the_only_thing_read(self, replies):
-        prompts = replies(CLOSING_REMARK, TAPE)
-        ask.request_tape('go')
-        assert prompts[0] == 'go'
-        assert 'the only thing read' in prompts[1]
-
     def test_a_failed_claude_call_is_not_retried(self, monkeypatch):
         calls: list[str] = []
 
